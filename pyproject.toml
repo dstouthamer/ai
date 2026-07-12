@@ -22,6 +22,7 @@ dev = ["pytest>=7.4"]
 
 [project.scripts]
 wp-seo-audit = "wp_seo_audit.cli:main"
+office365-setup = "office365_setup.cli:main"
 
 [tool.setuptools.packages.find]
-include = ["wp_seo_audit*"]
+include = ["wp_seo_audit*", "office365_setup*"]
