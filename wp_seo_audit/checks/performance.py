@@ -111,12 +111,13 @@ class PerformanceChecks(Check):
                 code="CACHE_HEADERS_MISSING", priority=Priority.P3, category=self.category,
                 title="Geen cache-validatie-headers op HTML",
                 description=(
-                    f"{pages_label(len(no_validators))} sturen geen ETag of Last-Modified mee. Die headers laten "
-                    f"browsers efficiënt controleren of hun gecachete versie nog klopt. Voorbeelden: "
+                    f"{pages_label(len(no_validators))} sturen geen ETag of Last-Modified mee. Voor dynamische "
+                    "WordPress-pagina's is dat niet per se fout — het is vooral relevant als je HTML via een "
+                    "cache/CDN serveert, waar deze headers efficiënte hervalidatie mogelijk maken. Voorbeelden: "
                     f"{examples(no_validators)}."
                 ),
-                recommendation="Configureer de server/caching-plugin zodat HTML een ETag of Last-Modified "
-                               "meestuurt.",
+                recommendation="Als je HTML cachet (caching-plugin of CDN): configureer dat er een ETag of "
+                               "Last-Modified wordt meegestuurd. Zonder full-page caching is dit minder belangrijk.",
                 impact=1, effort=2, urls=no_validators,
             ))
         return out

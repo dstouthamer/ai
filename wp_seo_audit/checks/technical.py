@@ -5,7 +5,7 @@ import re
 from urllib.parse import urlsplit, urlunsplit
 
 from ..models import Finding, Priority
-from ..urlutils import normalize_url, same_site, strip_www
+from ..urlutils import normalize_url, same_site, slash_key as _slash_key, strip_www
 from .base import Check
 from ._util import clean, examples, get_canonicals, get_meta_robots, pages_label
 
@@ -68,16 +68,28 @@ class TechnicalChecks(Check):
         if urlsplit(ctx.base_url).scheme != "https":
             return []
         affected = []
-        pat = re.compile(r'(?:src|href)\s*=\s*["\'](http://[^"\']+)["\']', re.I)
         for p in ctx.html_pages:
             if not p.final_url.startswith("https://"):
                 continue
-            hits = pat.findall(p.html or "")
-            # negeer http-links in <a> die naar externe sites wijzen: mixed content gaat om
-            # ingeladen resources (img/script/link/iframe). Grove filter: alleen tellen als
-            # het om een asset-extensie of //-resource gaat.
-            resource_hits = [h for h in hits if re.search(r"\.(?:js|css|png|jpe?g|gif|webp|svg|woff2?|ico)(?:\?|$)", h, re.I)]
-            if resource_hits:
+            soup = p.soup
+            if soup is None:
+                continue
+            # Alleen écht ingeladen resources tellen mee als mixed content — dus
+            # img/script/iframe/audio/video/source[src], link[href] (stylesheets/icons)
+            # en object[data]. Gewone <a href="http://...">-links zijn GEEN mixed
+            # content en worden bewust genegeerd.
+            insecure = False
+            for tag, attr in (("img", "src"), ("script", "src"), ("iframe", "src"),
+                              ("audio", "src"), ("video", "src"), ("source", "src"),
+                              ("embed", "src"), ("object", "data"), ("link", "href")):
+                for el in soup.find_all(tag):
+                    val = (el.get(attr) or "").strip().lower()
+                    if val.startswith("http://"):
+                        insecure = True
+                        break
+                if insecure:
+                    break
+            if insecure:
                 affected.append(p.final_url)
         if not affected:
             return []
@@ -230,25 +242,28 @@ class TechnicalChecks(Check):
         return out
 
     def _sitemap_broken_urls(self, ctx) -> list[Finding]:
-        crawled = {normalize_url(p.final_url) for p in ctx.pages}
-        crawled |= {normalize_url(p.url) for p in ctx.pages}
-        sample = [u for u in list(ctx.sitemap_urls) if normalize_url(u) not in crawled][:25]
+        crawled = {_slash_key(p.final_url) for p in ctx.pages}
+        crawled |= {_slash_key(p.url) for p in ctx.pages}
+        sample = [u for u in list(ctx.sitemap_urls) if _slash_key(u) not in crawled][:25]
         broken = []
         for u in sample:
+            # status_of volgt redirects, dus dit signaleert dode URL's (4xx/5xx/fout).
+            # Redirect-detectie zou een aparte niet-volgende HEAD vergen; dat doen we
+            # bewust niet om de audit licht te houden.
             status = ctx.http.status_of(u, ctx.resource_status)
-            if status == 0 or status >= 400 or (300 <= status < 400):
+            if status == 0 or status >= 400:
                 broken.append((u, status))
         if not broken:
             return []
         return [Finding(
             code="SITEMAP_BROKEN_URLS", priority=Priority.P2, category=self.category,
-            title="Sitemap verwijst naar dode of omgeleide URL's",
+            title="Sitemap verwijst naar dode URL's",
             description=(
-                f"{pages_label(len(broken))} uit de sitemap geven geen directe 200-status (4xx/5xx of een "
-                "redirect). Een sitemap hoort alleen live, canonieke URL's te bevatten. "
+                f"{pages_label(len(broken))} uit de sitemap geven een foutstatus (4xx/5xx) of zijn onbereikbaar. "
+                "Een sitemap hoort alleen live, canonieke 200-URL's te bevatten. "
                 + "Voorbeelden: " + ", ".join(f"{u} → {s or 'netwerkfout'}" for u, s in broken[:3]) + "."
             ),
-            recommendation="Verwijder dode en omgeleide URL's uit de sitemap; neem alleen definitieve 200-URL's op.",
+            recommendation="Verwijder dode URL's uit de sitemap; neem alleen definitieve 200-URL's op.",
             impact=2, effort=2, urls=[u for u, _ in broken],
         )]
 
@@ -312,10 +327,12 @@ class TechnicalChecks(Check):
             f = normalize_url(final_url)
         except Exception:
             return False
-        # Normaliseer trailing slash en www voor de vergelijking.
+        # Vergelijk op host + pad (www en trailing slash genegeerd). De querystring
+        # tellen we NIET mee: een canonical die naar de schone URL zonder tracking-
+        # of filterparameters wijst is juist correct gedrag, geen fout.
         def key(u):
             parts = urlsplit(u)
-            return (strip_www(parts.netloc), parts.path.rstrip("/") or "/", parts.query)
+            return (strip_www(parts.netloc), parts.path.rstrip("/") or "/")
         return key(c) != key(f)
 
     # ---------------- head-meta ----------------
@@ -447,7 +464,10 @@ class TechnicalChecks(Check):
     def _hreflang(self, ctx) -> list[Finding]:
         pages_with_hreflang = []
         issues = []
-        valid = re.compile(r"^[a-z]{2}(-[a-z]{2})?$|^x-default$", re.I)
+        # Geldige BCP 47-taalcode voor hreflang: taal (2–3 letters), optioneel een
+        # script-subtag (4 letters, bv. zh-Hant) en optioneel een regio (2 letters
+        # óf 3 cijfers/UN-M49, bv. nl-BE of es-419). Plus de speciale waarde x-default.
+        valid = re.compile(r"^([a-z]{2,3})(-[a-z]{4})?(-([a-z]{2}|\d{3}))?$|^x-default$", re.I)
         for p in ctx.html_pages:
             soup = p.soup
             if soup is None:
@@ -462,12 +482,8 @@ class TechnicalChecks(Check):
                 continue
             pages_with_hreflang.append(p.final_url)
             invalid = [l for l in langs if not valid.match(l)]
-            has_xdefault = any(l.lower() == "x-default" for l in langs)
-            real_langs = [l for l in langs if l.lower() != "x-default"]
             if invalid:
                 issues.append((p.final_url, f"ongeldige taalcodes: {', '.join(invalid)}"))
-            elif len(set(real_langs)) >= 2 and not has_xdefault:
-                issues.append((p.final_url, "x-default ontbreekt bij meerdere talen"))
         if not issues:
             return []
         return [Finding(
@@ -478,7 +494,7 @@ class TechnicalChecks(Check):
                 "verkeerde taalversie in de zoekresultaten verschijnt. "
                 + "Voorbeelden: " + "; ".join(f"{u} ({why})" for u, why in issues[:3]) + "."
             ),
-            recommendation="Gebruik geldige taal(-regio)codes (bijv. nl, nl-be, en) en neem een x-default op bij "
-                           "meerdere talen; laat elke taalversie wederkerig naar de andere verwijzen.",
+            recommendation="Gebruik geldige taal(-regio)codes (bijv. nl, nl-BE, en, es-419, zh-Hant) en laat elke "
+                           "taalversie wederkerig naar de andere verwijzen. Een x-default is optioneel maar aan te raden.",
             impact=3, effort=3, urls=[u for u, _ in issues],
         )]

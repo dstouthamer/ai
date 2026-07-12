@@ -32,12 +32,15 @@ class SchemaChecks(Check):
         product_pages_with_product: list[str] = []
         local_objects: list[tuple[str, dict]] = []
         max_depth = 0
+        has_microdata = False  # itemscope/itemtype (microdata) of typeof (RDFa)
 
         for p in ctx.html_pages:
             max_depth = max(max_depth, p.depth)
             soup = p.soup
             if soup is None:
                 continue
+            if not has_microdata and self._has_microdata(soup):
+                has_microdata = True
             page_types: set[str] = set()
             page_objs: list = []
             had_any = False
@@ -85,14 +88,15 @@ class SchemaChecks(Check):
                 impact=3, effort=2, urls=invalid_pages,
             ))
 
-        if pages_with_schema == 0 and not invalid_pages:
+        if pages_with_schema == 0 and not invalid_pages and not has_microdata:
             out.append(Finding(
                 code="SCHEMA_MISSING", priority=Priority.P2, category=self.category,
-                title="Geen structured data (JSON-LD) gevonden",
-                description="De site bevat nergens JSON-LD. Structured data helpt Google je content te begrijpen en "
-                            "maakt rijke zoekresultaten (sterren, prijzen, FAQ's) mogelijk.",
-                recommendation="Voeg relevante schema.org-markup toe (SEO-plugins als Yoast/Rank Math genereren "
-                               "automatisch basis-schema).",
+                title="Geen JSON-LD structured data gevonden",
+                description="De site bevat nergens JSON-LD (en ook geen microdata of RDFa). Structured data helpt "
+                            "Google je content te begrijpen en maakt rijke zoekresultaten (sterren, prijzen, FAQ's) "
+                            "mogelijk. JSON-LD is de door Google aanbevolen vorm.",
+                recommendation="Voeg relevante schema.org-markup als JSON-LD toe (SEO-plugins als Yoast/Rank Math "
+                               "genereren automatisch basis-schema).",
                 impact=3, effort=2, urls=[ctx.base_url],
             ))
 
@@ -121,11 +125,16 @@ class SchemaChecks(Check):
             return []
         missing = {}
         for schema_type, why in expected.items():
-            if schema_type.lower() == "product":
+            st = schema_type.lower()
+            if st == "product":
                 # Alleen melden als er productpagina's zijn zonder Product-schema.
                 if product_pages and len(product_pages_with_product) < len(product_pages):
                     missing[schema_type] = why
-            elif not self._has_type(all_types, schema_type.lower()):
+            elif st == "localbusiness":
+                # Elk LocalBusiness-subtype (Dentist, Restaurant, …) telt als aanwezig.
+                if not any(t in _LOCAL_TYPES or "localbusiness" in t for t in all_types):
+                    missing[schema_type] = why
+            elif not self._has_type(all_types, st):
                 missing[schema_type] = why
         if not missing:
             return []
@@ -199,3 +208,16 @@ class SchemaChecks(Check):
     def _has_type(self, all_types: set, wanted: str) -> bool:
         wanted = wanted.lower()
         return any(wanted == t or wanted in t for t in all_types)
+
+    def _has_microdata(self, soup) -> bool:
+        """Detecteer microdata (itemscope/itemtype) of RDFa (typeof/vocab)."""
+        try:
+            if soup.find(attrs={"itemscope": True}) is not None:
+                return True
+            if soup.find(attrs={"itemtype": True}) is not None:
+                return True
+            if soup.find(attrs={"typeof": True}) is not None:
+                return True
+        except Exception:
+            return False
+        return False

@@ -188,9 +188,23 @@ class Fixer:
     def _decide(self, fix: PlannedFix, live: str) -> tuple[str, str]:
         """Bepaal wat te doen. Geeft (actie, waarde) waarbij actie in
         {'write','skip','skip_rest','drift','quit'}."""
-        # Drift: de site is sinds de audit veranderd en heeft nu een niet-lege waarde
-        # die afwijkt van wat we verwachtten. Niet zomaar overschrijven.
-        drifted = bool(live.strip()) and _norm(live) != _norm(fix.current)
+        # Drift: de site heeft nu een niet-lege waarde die noch overeenkomt met wat we
+        # tijdens de audit zagen (fix.current), noch met ons voorstel. Dan is de waarde
+        # sinds de audit door iemand aangepast en overschrijven we hem niet zonder meer.
+        # (Let op: voor SEO-title/description is fix.current de gerenderde waarde uit de
+        # audit en is live de ruwe plugin-meta; die kunnen legitiem verschillen. Daarom
+        # erren we bewust naar de veilige kant: bij twijfel overslaan i.p.v. overschrijven.
+        # In de interactieve modus ziet de gebruiker de live-waarde en beslist zelf.)
+        drifted = (
+            bool(live.strip())
+            and _norm(live) != _norm(fix.current)
+            and _norm(live) != _norm(fix.proposed)
+        )
+
+        # In dry-run tonen we élke fix als 'zou zijn geschreven', ook zonder --yes-all
+        # en zonder interactieve prompt (er wordt toch niets geschreven).
+        if self.dry_run:
+            return "write", fix.proposed
 
         if self._apply_all:
             if drifted:

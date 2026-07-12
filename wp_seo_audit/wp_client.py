@@ -212,25 +212,37 @@ class WPClient:
             link = item.get("link", "")
             if link and _same_page(link, url):
                 return self._to_object(item, rest_base)
-        # Als er precies één slug-match is en geen link botst, accepteer die.
+        # Fallback: precies één slug-match waarvan het laatste pad-segment ook
+        # écht de slug is. Zo voorkomen we dat we een object met dezelfde slug
+        # maar een heel ander (bewust anders) permalink-pad overschrijven.
         if slug and len(items) == 1:
-            return self._to_object(items[0], rest_base)
+            only = items[0]
+            if _slug_from_url(only.get("link", "")) == slug:
+                return self._to_object(only, rest_base)
         return None
 
     def _search_fallback(self, url: str) -> Optional[WPObject]:
-        resp = self._request("GET", "wp/v2/search", params={"url": url, "per_page": 5})
-        if resp.status_code != 200:
-            resp = self._request("GET", "wp/v2/search", params={"search": _slug_from_url(url), "per_page": 5})
+        # Let op: het WordPress-zoekendpoint kent geen 'url'-parameter; we zoeken
+        # op de slug en filteren daarna zelf op een exact URL-match.
+        resp = self._request("GET", "wp/v2/search", params={"search": _slug_from_url(url), "per_page": 10})
         if resp.status_code != 200:
             return None
         try:
             items = resp.json()
         except ValueError:
             return None
+        types = self._load_types()
         for item in items if isinstance(items, list) else []:
             if _same_page(item.get("url", ""), url):
                 subtype = item.get("subtype", "")
-                rest_base = {"page": "pages", "post": "posts"}.get(subtype, subtype or "posts")
+                # subtype is de post-type-slug; zoek de bijbehorende rest_base op.
+                rest_base = {"page": "pages", "post": "posts"}.get(subtype)
+                if rest_base is None:
+                    rest_base = "posts"
+                    for base in types:
+                        if base == subtype:
+                            rest_base = base
+                            break
                 return WPObject(
                     id=int(item.get("id", 0)),
                     rest_base=rest_base,
@@ -337,7 +349,12 @@ class WPClient:
     def read_alt(self, media: WPObject) -> str:
         resp = self._request("GET", f"wp/v2/media/{media.id}", params={"context": "edit"})
         if resp.status_code != 200:
-            return ""
+            # Niet stil "" teruggeven: dan zou de fixer denken dat er geen alt is en
+            # een bestaande alt-tekst kunnen overschrijven. Als lezen faalt, stoppen we.
+            raise WPError(
+                f"Kon de huidige alt-tekst van media {media.id} niet ophalen (HTTP {resp.status_code}); "
+                "deze afbeelding wordt overgeslagen om geen bestaande alt-tekst te overschrijven."
+            )
         return str(self._json(resp).get("alt_text", "") or "")
 
     def write_alt(self, media: WPObject, value: str) -> None:
@@ -375,15 +392,21 @@ def _media_stem(filename: str) -> str:
 
 
 def _media_matches(source_url: str, src: str) -> bool:
-    """Match twee media-URL's, waarbij WordPress-maatsuffix en -scaled worden genegeerd."""
+    """Match twee media-URL's, waarbij WordPress-maatsuffix en -scaled worden genegeerd.
+
+    We vergelijken het volledige pad (map + bestandsnaam), niet alleen de
+    bestandsnaam: gelijknamige afbeeldingen in verschillende uploadmappen
+    (bijv. /uploads/2023/ en /uploads/2024/) mogen niet met elkaar verward worden.
+    """
     import re
 
     def canon(u: str) -> str:
-        name = urlsplit(u).path.rsplit("/", 1)[-1].lower()
+        path = urlsplit(u).path.lower()
+        directory, _, name = path.rpartition("/")
         name = re.sub(r"\.(jpe?g|png|gif|webp|avif|svg|bmp)$", "", name)
         name = re.sub(r"-\d{2,4}x\d{2,4}$", "", name)
         name = re.sub(r"-scaled$", "", name)
-        return name
+        return f"{directory}/{name}"
 
     return canon(source_url) == canon(src)
 

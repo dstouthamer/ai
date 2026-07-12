@@ -10,6 +10,8 @@ from __future__ import annotations
 import re
 from typing import Optional
 
+from bs4 import BeautifulSoup
+
 from .models import AuditResult, FixType, PageData
 from .urlutils import normalize_url
 
@@ -141,11 +143,15 @@ def _first_h1(page: Optional[PageData]) -> str:
 
 
 def _visible_text(page: Optional[PageData]) -> str:
-    if page is None or page.soup is None:
+    if page is None or not page.html:
         return ""
-    soup = page.soup
+    # Vers parsen (NIET page.soup): we strippen elementen weg en mogen de gedeelde,
+    # gecachete parse-tree die andere code gebruikt niet destructief muteren.
+    try:
+        soup = BeautifulSoup(page.html, "lxml")
+    except Exception:
+        return ""
     container = soup.find("main") or soup.find("article") or soup.body or soup
-    # Werk op een kopie-achtige selectie: verwijder ruis-elementen uit de container.
     for tag in container.find_all(["script", "style", "noscript", "template", "nav", "header", "footer", "aside", "form"]):
         tag.extract()
     return _clean(container.get_text(" ", strip=True))

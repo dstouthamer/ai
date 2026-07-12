@@ -5,7 +5,7 @@ from collections import defaultdict
 from urllib.parse import urlsplit
 
 from ..models import Finding, Priority
-from ..urlutils import normalize_url, resolve, same_site
+from ..urlutils import normalize_url, resolve, same_site, slash_key
 from .base import Check
 from ._util import clean, examples, pages_label
 
@@ -125,14 +125,16 @@ class LinkChecks(Check):
     def _orphans(self, ctx, internal_targets) -> list[Finding]:
         if not ctx.sitemap_urls:
             return []
-        linked = {t for t in internal_targets}  # genormaliseerde targets die intern gelinkt zijn
-        home = normalize_url(ctx.base_url + "/")
+        # Vergelijk trailing-slash-ongevoelig: sitemaps gebruiken vaak wél een
+        # trailing slash en menu-links niet (of andersom).
+        linked = {slash_key(t) for t in internal_targets}
+        home = slash_key(ctx.base_url + "/")
         orphans = []
         for u in ctx.sitemap_urls:
-            nu = normalize_url(u)
-            if nu == home:
+            key = slash_key(u)
+            if key == home:
                 continue
-            if nu not in linked:
+            if key not in linked:
                 orphans.append(u)
         if not orphans:
             return []

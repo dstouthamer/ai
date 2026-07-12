@@ -71,6 +71,20 @@ def resolve(base_page_url: str, href: str) -> str:
     return urljoin(base_page_url, href)
 
 
+def slash_key(url: str) -> str:
+    """Genormaliseerde sleutel voor URL-vergelijking die óók de trailing slash negeert.
+
+    `normalize_url` behoudt de trailing slash (die kan betekenisvol zijn), maar voor
+    het matchen van sitemap-URL's tegen interne links willen we '/x' en '/x/' als
+    gelijk behandelen — WordPress-sitemaps gebruiken vaak wél een trailing slash en
+    menu-links niet (of andersom).
+    """
+    parts = urlsplit(normalize_url(url))
+    path = parts.path.rstrip("/") or "/"
+    host = strip_www(parts.netloc)
+    return urlunsplit((parts.scheme, host, path, parts.query, ""))
+
+
 def display_url(url: str, max_len: int = 90) -> str:
     """Kort een URL in voor terminal-/rapportweergave."""
     if len(url) <= max_len:

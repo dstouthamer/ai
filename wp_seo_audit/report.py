@@ -11,6 +11,11 @@ _PRIO_ORDER = [Priority.P0, Priority.P1, Priority.P2, Priority.P3]
 _PRIO_EMOJI = {Priority.P0: "🔴", Priority.P1: "🟠", Priority.P2: "🟡", Priority.P3: "⚪"}
 
 
+def _pages(n: int) -> str:
+    """Nederlandse enkelvoud/meervoud voor pagina-aantallen (1 pagina / 2 pagina's)."""
+    return "1 pagina" if n == 1 else f"{n} pagina's"
+
+
 def _counts(findings: list[Finding]) -> Counter:
     return Counter(f.priority for f in findings)
 
@@ -58,7 +63,7 @@ def render_terminal(result: AuditResult) -> str:
     if wins:
         lines.append("  QUICK WINS (veel effect, weinig werk):")
         for f in wins[:6]:
-            lines.append(f"     • {f.title}  ({len(f.urls)} pagina'{'s' if len(f.urls) != 1 else ''})")
+            lines.append(f"     • {f.title}  ({_pages(len(f.urls))})")
         lines.append("─" * 68)
 
     lines.append("  BELANGRIJKSTE BEVINDINGEN:")
@@ -125,7 +130,7 @@ def render_markdown(result: AuditResult) -> str:
         out.append("")
         for f in wins[:10]:
             out.append(f"- **{f.title}** — {f.recommendation} _(prioriteit {f.priority.value}, "
-                       f"{len(f.urls)} pagina'{'s' if len(f.urls) != 1 else ''})_")
+                       f"{_pages(len(f.urls))})_")
         out.append("")
 
     # Bevindingen per prioriteit
@@ -182,7 +187,7 @@ def _finding_md(f: Finding) -> list[str]:
     out.append(f"**Aanbeveling:** {f.recommendation}")
     out.append("")
     if f.urls:
-        out.append(f"**Betreft {len(f.urls)} pagina'{'s' if len(f.urls) != 1 else ''}:**")
+        out.append(f"**Betreft {_pages(len(f.urls))}:**")
         out.append("")
         for u in f.urls[:10]:
             out.append(f"- {display_url(u, 110)}")

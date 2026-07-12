@@ -13,12 +13,12 @@ from ._util import examples, pages_label, visible_text, word_count
 
 # Padfragmenten van functionele pagina's die geen 'inhoudspagina' zijn en dus
 # niet als dunne content mogen tellen.
-_FUNCTIONAL = (
+_FUNCTIONAL = frozenset({
     "contact", "login", "inloggen", "account", "mijn-account", "cart", "winkelmand",
     "winkelwagen", "checkout", "afrekenen", "kassa", "bedankt", "bedankt-pagina",
     "privacy", "privacybeleid", "algemene-voorwaarden", "voorwaarden", "cookies",
     "disclaimer", "zoeken", "search", "404", "wachtwoord", "registreren",
-)
+})
 
 _PLACEHOLDERS = [
     "lorem ipsum", "hello world", "hallo wereld", "voorbeeldpagina", "sample page",
@@ -52,7 +52,10 @@ class ContentChecks(Check):
             path = urlsplit(p.final_url).path.strip("/").lower()
             if not path:  # homepage (leeg pad) — nooit als dunne content tellen
                 continue
-            if any(f in path for f in _FUNCTIONAL):
+            # Vergelijk op hele pad-segmenten, niet op substring: '/contact' is
+            # functioneel, maar '/diensten-voor-contactcenters' is echte content.
+            segments = set(path.split("/"))
+            if segments & _FUNCTIONAL:
                 continue
             if words < threshold:
                 thin.append((p.final_url, words))

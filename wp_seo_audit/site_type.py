@@ -369,13 +369,17 @@ _PRIORITY_BOOST: dict[SiteType, dict[str, Priority]] = {
         "SCHEMA_TYPE_EXPECTED": Priority.P1,
         "SCHEMA_LOCALBUSINESS_INCOMPLETE": Priority.P1,
     },
-    SiteType.NEWS: {"TITLE_DUPLICATE": Priority.P0},
+    # Dubbele titels wegen zwaar voor nieuws (veel vergelijkbare artikelen), maar
+    # blokkeren indexatie niet — daarom P1 (hoog), niet P0 (kritiek).
+    SiteType.NEWS: {"TITLE_DUPLICATE": Priority.P1},
 }
 
 
 def profile(site_type: SiteType) -> SiteTypeProfile:
     """Geef de audit-parameters (drempels, verwachte schema's, prioriteit-boosts) voor een sitetype."""
-    if site_type == SiteType.WEBSHOP:
+    if site_type in (SiteType.WEBSHOP, SiteType.PORTFOLIO):
+        # Portfolio-/productpagina's zijn beeld-gedreven en van nature tekstarm;
+        # een hoge woorddrempel zou hier valse 'dunne content'-meldingen geven.
         thin = 80
     elif site_type in (SiteType.BLOG, SiteType.NEWS):
         thin = 250

@@ -142,11 +142,13 @@ class OnPageChecks(Check):
                 code="META_DESC_TOO_SHORT", priority=Priority.P3, category=self.category,
                 title="Meta description erg kort",
                 description=(
-                    f"{pages_label(len(too_short))} hebben een korte meta description (<{DESC_MIN} tekens). "
-                    f"Je benut de ruimte in de zoekresultaten niet. Voorbeelden: "
+                    f"{pages_label(len(too_short))} hebben een korte meta description (<{DESC_MIN} tekens). Een "
+                    "korte description is geen directe fout, maar je benut de ruimte in de zoekresultaten niet "
+                    "en laat kans op een sterkere call-to-action liggen. Voorbeelden: "
                     f"{examples([p.final_url for p, _ in too_short])}."
                 ),
-                recommendation="Breid de description uit tot 70–160 tekens met een duidelijke call-to-action.",
+                recommendation="Overweeg de description uit te breiden tot 70–160 tekens met een duidelijke reden "
+                               "om te klikken.",
                 impact=2, effort=1, fix_type=FixType.SEO_DESCRIPTION,
                 urls=[p.final_url for p, _ in too_short],
                 targets=[FixTarget(url=p.final_url, current=d) for p, d in too_short],
@@ -225,10 +227,11 @@ class OnPageChecks(Check):
                 code="H1_MULTIPLE", priority=Priority.P2, category=self.category,
                 title="Meerdere H1-koppen",
                 description=(
-                    f"{pages_label(len(multi_h1))} hebben meer dan één H1. Dat verwatert de duidelijke "
-                    f"hoofdboodschap van de pagina. Voorbeelden: {examples([p.final_url for p in multi_h1])}."
+                    f"{pages_label(len(multi_h1))} hebben meer dan één H1. In HTML5 is dat technisch toegestaan, "
+                    "maar één duidelijke H1 per pagina blijft de aanbeveling: het maakt het hoofdonderwerp "
+                    f"ondubbelzinnig voor bezoekers en zoekmachines. Voorbeelden: {examples([p.final_url for p in multi_h1])}."
                 ),
-                recommendation="Gebruik één H1 per pagina; maak overige koppen H2 of lager.",
+                recommendation="Overweeg één H1 als hoofdonderwerp te gebruiken en overige koppen als H2 of lager.",
                 impact=2, effort=2, urls=[p.final_url for p in multi_h1],
             ))
         if bad_hierarchy:
@@ -287,11 +290,12 @@ class OnPageChecks(Check):
             title="Niet-SEO-vriendelijke URL's",
             description=(
                 f"{pages_label(len(bad))} hebben URL's met hoofdletters, underscores, veel parameters of een "
-                f"grote lengte. Korte, leesbare URL's met koppeltekens presteren beter. "
+                "grote lengte. URL-lengte is geen directe rankingfactor, maar korte, leesbare URL's met "
+                "koppeltekens zijn duidelijker voor bezoekers en makkelijker te delen. "
                 f"Voorbeelden: {examples(bad)}."
             ),
-            recommendation="Gebruik korte URL's met kleine letters en koppeltekens (-) in plaats van underscores; "
-                           "vermijd onnodige parameters. Let op: het wijzigen van een bestaande URL vereist een "
-                           "301-redirect van oud naar nieuw.",
+            recommendation="Gebruik bij voorkeur korte URL's met kleine letters en koppeltekens (-) in plaats van "
+                           "underscores; vermijd onnodige parameters. Let op: het wijzigen van een bestaande URL "
+                           "vereist een 301-redirect van oud naar nieuw, dus weeg dat af tegen de winst.",
             impact=2, effort=3, urls=bad,
         )]
