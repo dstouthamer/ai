@@ -1,3 +1,20 @@
+# ai — tools
+
+Deze repository bevat zelfstandige Nederlandstalige tools:
+
+| Tool | Wat het doet | Documentatie |
+|---|---|---|
+| **wp-seo-audit** | SEO-audit voor WordPress met verbeterplan en (na goedkeuring) automatische fixes | hieronder |
+| **office365-setup** | Hulpsessie-bot: begeleidt het inloggen, downloaden en instellen van Microsoft 365 bij een klant via AnyDesk — vraagt nooit om wachtwoorden | [`docs/OFFICE365.md`](docs/OFFICE365.md) |
+
+```bash
+pip install -e .   # installeert beide console-commando's
+office365-setup sessie
+wp-seo-audit audit https://jouwsite.nl
+```
+
+---
+
 # wp-seo-audit
 
 **SEO-audit voor WordPress-sites — met een geprioriteerd verbeterplan en, na jouw
