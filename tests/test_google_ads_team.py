@@ -132,6 +132,39 @@ def test_build_inverse_for_each_type():
 
 
 # ======================================================================
+# config
+# ======================================================================
+
+def test_extract_auth_code():
+    from google_ads_team.config import extract_auth_code
+
+    url = "http://localhost/?state=xyz&code=4/0AbCd-EfGh&scope=https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fadwords"
+    assert extract_auth_code(url) == "4/0AbCd-EfGh"
+    assert extract_auth_code("  4/0AbCd-EfGh \n") == "4/0AbCd-EfGh"
+    assert extract_auth_code('"4/0AbCd"') == "4/0AbCd"
+
+
+def test_update_yaml_values(tmp_path: Path):
+    from google_ads_team.config import update_yaml_values, write_template
+
+    path = tmp_path / "google-ads.yaml"
+    assert not update_yaml_values(path, {"client_id": "x"})  # bestand ontbreekt
+
+    write_template(path)
+    assert update_yaml_values(path, {
+        "client_id": "id.apps.googleusercontent.com",
+        "refresh_token": "1//token",
+        "login_customer_id": "1234567890",  # stond uitgecommentarieerd in template
+    })
+    text = path.read_text(encoding="utf-8")
+    assert 'client_id: "id.apps.googleusercontent.com"' in text
+    assert 'refresh_token: "1//token"' in text
+    assert 'login_customer_id: "1234567890"' in text
+    assert '# login_customer_id' not in text
+    assert 'developer_token: "VUL_IN"' in text  # onaangeroerd
+
+
+# ======================================================================
 # queries
 # ======================================================================
 

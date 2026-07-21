@@ -47,12 +47,16 @@ Je hebt vier waarden nodig in `google-ads.yaml`. Zo kom je eraan:
 ### 4. Refresh token
 
 ```bash
-google-ads-team setup            # schrijft google-ads.yaml (template)
-google-ads-team setup --oauth    # opent de browser, geeft de refresh token
+google-ads-team setup                     # schrijft google-ads.yaml (template)
+google-ads-team setup --oauth             # opent de browser lokaal
+google-ads-team setup --oauth --manual    # zonder browser: URL klikken en code terugplakken
 ```
 
-Log in met het Google-account dat toegang heeft tot je Ads-account (of je MCC)
-en plak de getoonde `refresh_token` in `google-ads.yaml`.
+Log in met het Google-account dat toegang heeft tot je Ads-account (of je MCC).
+Gebruik `--manual` op een server of in een remote sessie (zoals Claude Code op
+het web): je krijgt een inlog-URL, logt zelf in en plakt de redirect-URL terug.
+Bestaat `google-ads.yaml` al, dan worden `client_id`, `client_secret` en
+`refresh_token` er automatisch in gezet.
 
 ### Invullen en testen
 
