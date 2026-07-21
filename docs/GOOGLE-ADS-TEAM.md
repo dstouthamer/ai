@@ -54,28 +54,47 @@ Laat de google-ads-analist deze GA4/Ads-situatie beoordelen: <beschrijving of ex
 Claude Code kiest de juiste subagent op basis van de beschrijving; je kunt
 de agent ook expliciet bij naam noemen.
 
-### Met een export uit Google Ads werken
+### Met live accountdata werken (Google Ads API)
 
-Zet een CSV-export (campagnes, zoekwoorden of zoektermen — via *Rapporten*
-of Google Ads Editor) in de map waarin je Claude Code draait en verwijs
-ernaar:
+Via de meegeleverde CLI `google-ads-team` haalt het team échte accountdata
+op en kan het — na jouw goedkeuring — wijzigingen doorvoeren. Eenmalige
+installatie en credentials: zie [GOOGLE-ADS-API.md](GOOGLE-ADS-API.md).
+
+```bash
+pip install -e ".[ads]"
+google-ads-team export --customer 123-456-7890     # accountdata → CSV's
+```
+
+Laat het team de export daarna analyseren:
 
 ```
-/google-ads-team Beoordeel mijn bestaande account, de exports staan in ./exports/
+/google-ads-team Beoordeel de export in ads-export-1234567890-20260721-1200/
 ```
 
-Het team leest de bestanden en benoemt concreet waar geld weglekt en wat
-de grootste kansen zijn.
+Een handmatige CSV-export (via *Rapporten* of Google Ads Editor) in een map
+zetten en daarnaar verwijzen werkt ook.
+
+### Wijzigingen doorvoeren
+
+Het team levert zijn voorstellen als een plan-bestand
+(`google-ads-plan-<datum>.json`). Dat voer je bewust zelf uit:
+
+```bash
+google-ads-team apply google-ads-plan-20260721.json --dry-run   # eerst kijken
+google-ads-team apply google-ads-plan-20260721.json             # per actie j/n
+google-ads-team rollback rollback-ads-<...>.json                # terugdraaien
+```
 
 ## Wat het team wel en niet doet
 
 - ✅ Strategie, structuurvoorstellen, zoekwoorden- en negatievenlijsten,
-  kant-en-klare advertentieteksten, meetchecklists, interpretatie van
-  exports en rapporten.
-- ❌ Het team heeft **geen koppeling met de Google Ads API** en voert dus
-  zelf geen wijzigingen door in je account. Alles wat het oplevert, zet je
-  zelf (of je bureau) in Google Ads — bewust, zodat jij altijd de laatste
-  controle houdt.
+  kant-en-klare advertentieteksten, meetchecklists, analyse van live
+  accountdata via de API.
+- ✅ Wijzigingen voorbereiden als plan-bestand (negatieven, budgetten,
+  pauzeren, nieuwe RSA's — die laatste standaard gepauzeerd).
+- ❌ Het team schrijft **nooit rechtstreeks** in je account: elke wijziging
+  loopt via `google-ads-team apply`, waar jij per actie ja of nee zegt, met
+  verificatie en een rollback-log. Jij houdt altijd de laatste controle.
 
 ## Onderhoud
 

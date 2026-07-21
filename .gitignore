@@ -10,5 +10,9 @@ rapporten/
 rollback-*.json
 .env
 
+# Google Ads API — credentials en exports (nooit committen)
+google-ads.yaml
+ads-export-*/
+
 # workflow-scratch
 scratchpad/

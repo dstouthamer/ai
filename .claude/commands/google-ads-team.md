@@ -26,7 +26,12 @@ Controleer of je genoeg weet. Minimaal nodig:
 - **Budget**: maandbudget in euro's (of de vraag "wat is realistisch?").
 - **Huidige situatie**: bestaat er al een account? Zo ja: is er een export,
   rapport of beschrijving van de huidige prestaties beschikbaar? Zoek ook in
-  de huidige map naar aangeleverde bestanden (CSV-exports, rapporten).
+  de huidige map naar aangeleverde bestanden (CSV-exports, rapporten) en
+  naar `ads-export-*`-mappen van de CLI. Is er een bestaand account maar
+  geen data, wijs dan op: `google-ads-team export --customer <ID>`
+  (installatie: `pip install -e ".[ads]"`, zie docs/GOOGLE-ADS-API.md).
+  Met werkende credentials mag je die export ook zelf draaien — dat is
+  alleen-lezen.
 
 Ontbreekt hiervan iets wezenlijks, stel dan éérst gerichte vragen aan de
 gebruiker (via AskUserQuestion als dat beschikbaar is) en wacht op antwoord.
@@ -66,3 +71,21 @@ Presenteer het eindresultaat aan de gebruiker in helder Nederlands:
 Als de gebruiker om een document vraagt (of het plan omvangrijk is), schrijf
 het volledige advies dan ook naar een Markdown-bestand
 (`google-ads-advies-<datum>.md`) in de huidige map.
+
+## 5. Uitvoerbaar plan (alleen bij een bestaand account)
+
+Bevat het advies wijzigingen die de CLI kan doorvoeren, schrijf die dan ook
+als plan-bestand `google-ads-plan-<datum>.json` in het formaat van
+`google-ads-team apply` (zie docs/GOOGLE-ADS-API.md voor het schema en een
+voorbeeld). Regels:
+
+- Alleen actietypen die `apply` ondersteunt: `add_negative_keyword`,
+  `pause_keyword`, `pause_campaign`, `enable_campaign`,
+  `set_campaign_budget`, `add_responsive_search_ad`.
+- Gebruik echte ID's uit de export; verzin nooit ID's. Ontbreken ze, laat
+  de actie dan weg uit het plan en zet hem alleen in het advies.
+- Nieuwe RSA's altijd `"status": "PAUSED"` — live zetten doet de gebruiker.
+- Geef elke actie een `reason` met het cijfer erachter (bijv. besteed bedrag
+  zonder conversies).
+- Voer het plan **nooit zelf uit**. Sluit af met de instructie:
+  eerst `google-ads-team apply <plan> --dry-run`, daarna zonder `--dry-run`.
