@@ -39,7 +39,7 @@ class AdsClient:
         try:
             from google.ads.googleads.client import GoogleAdsClient
         except ImportError as exc:
-            raise AdsError(INSTALL_HINT) from exc
+            raise AdsError(f"{INSTALL_HINT} (detail: {exc})") from exc
 
         path = find_config_path(config_path)
         try:
