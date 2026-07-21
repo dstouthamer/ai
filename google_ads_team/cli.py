@@ -21,6 +21,8 @@ from .config import (
     find_config_path,
     resolve_customer_id,
     run_oauth_flow,
+    run_oauth_flow_manual,
+    update_yaml_values,
     write_template,
 )
 from .models import Plan, validate_plan
@@ -73,12 +75,28 @@ def cmd_setup(args: argparse.Namespace) -> int:
             _eprint("client_id en client_secret zijn verplicht voor --oauth.")
             return 2
         try:
-            token = run_oauth_flow(client_id, client_secret)
+            if args.manual:
+                token = run_oauth_flow_manual(client_id, client_secret)
+            else:
+                token = run_oauth_flow(client_id, client_secret)
         except RuntimeError as exc:
             _eprint(f"Fout: {exc}")
             return 1
-        print("\nGelukt! Zet deze waarde in je google-ads.yaml:\n")
-        print(f'refresh_token: "{token}"')
+        except Exception as exc:  # bijv. ongeldige/verlopen code geplakt
+            _eprint(f"Inloggen mislukte: {exc}")
+            return 1
+        config = find_config_path(str(path))
+        if config and update_yaml_values(
+            config,
+            {"client_id": client_id, "client_secret": client_secret,
+             "refresh_token": token},
+        ):
+            print(f"\nGelukt! client_id, client_secret en refresh_token zijn "
+                  f"ingevuld in {config}.")
+            print("Vul daar nog de developer_token in (en login_customer_id bij een MCC).")
+        else:
+            print("\nGelukt! Zet deze waarde in je google-ads.yaml:\n")
+            print(f'refresh_token: "{token}"')
         return 0
 
     if write_template(path, overwrite=args.force):
@@ -223,6 +241,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--out", default="google-ads.yaml", help="pad voor het template")
     p.add_argument("--force", action="store_true", help="overschrijf een bestaand bestand")
     p.add_argument("--oauth", action="store_true", help="doorloop de OAuth-flow voor een refresh token")
+    p.add_argument("--manual", action="store_true",
+                   help="OAuth zonder lokale browser: URL plakken i.p.v. automatisch openen "
+                        "(voor servers/remote sessies)")
     p.set_defaults(func=cmd_setup)
 
     def common(p: argparse.ArgumentParser) -> None:
