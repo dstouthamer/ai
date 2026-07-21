@@ -18,10 +18,12 @@ dependencies = [
 
 [project.optional-dependencies]
 ai = ["anthropic>=0.40"]
+ads = ["google-ads>=24.1"]
 dev = ["pytest>=7.4"]
 
 [project.scripts]
 wp-seo-audit = "wp_seo_audit.cli:main"
+google-ads-team = "google_ads_team.cli:main"
 
 [tool.setuptools.packages.find]
-include = ["wp_seo_audit*"]
+include = ["wp_seo_audit*", "google_ads_team*"]
