@@ -11,6 +11,11 @@ ernstiger dan een blog zonder).
 > Gebouwd als één zelfstandige Python-tool. Alleen `requests`, `beautifulsoup4`
 > en `lxml` nodig. De optionele AI-tekstsuggesties gebruiken de Claude API.
 
+> **Ook in deze repository:** het [Google Ads-team](docs/GOOGLE-ADS-TEAM.md) —
+> een virtueel team van vier AI-specialisten met samen 30 jaar ervaring, voor
+> strategie, zoekwoorden, advertentieteksten en conversiemeting. Open Claude
+> Code in deze repo en start met `/google-ads-team`.
+
 ---
 
 ## Wat het doet
