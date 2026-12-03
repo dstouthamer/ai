@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "wp-seo-audit"
+version = "1.0.0"
+description = "SEO-audit, geprioriteerd verbeterplan en (na goedkeuring) automatische fixes via de WordPress REST API"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "wp-seo-audit" }]
+dependencies = [
+    "requests>=2.31",
+    "beautifulsoup4>=4.12",
+    "lxml>=4.9",
+]
+
+[project.optional-dependencies]
+ai = ["anthropic>=0.40"]
+ads = ["google-ads>=24.1"]
+dev = ["pytest>=7.4"]
+
+[project.scripts]
+wp-seo-audit = "wp_seo_audit.cli:main"
+google-ads-team = "google_ads_team.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["wp_seo_audit*", "google_ads_team*"]
